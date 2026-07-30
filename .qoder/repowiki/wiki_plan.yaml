@@ -1,0 +1,126 @@
+version: 1
+
+scope:
+  include: []
+  exclude:
+    - ".qoder/repowiki/**"
+    - ".gradle/**"
+    - "**/bin/**"
+    - "**/obj/**"
+    - "java/run/**"
+    - "java/.gradle/**"
+    - ".idea/**"
+
+repowiki:
+  template: "architecture"
+
+  notes:
+    - text: "项目核心目标是 320Hz（MC Tick 的 1/16）频率模拟 10000+ 机器实体，.NET 后端需扛住 3.2MHz+ 吞吐。所有架构决策围绕这个性能目标展开。"
+    - text: "TypeScript 是数据包类似物（同 datapack 定位）：声明式机器定义文件，Java/.NET 两端各自独立加载同一套 TS 文件来注册机器，并各自管理脚本引擎执行（Java 用 GraalJS 管理 Level 交互侧，.NET 用 QuickJS 管理模拟后端侧）。不存在共享的'TS 引擎'组件。分三类严格区分作用域的脚本：机器基本定义类（纯静态注册，ECS Component 模板）、机器模拟类（挂载到 .NET 模拟管线的自定义逻辑）、机器交互类（挂载到 Java 侧 Level 交互）。"
+    - text: "Java 前端与 .NET 后端之间是异步批量通信，不是实时调用。每 MC Tick 批量发布事实（fact）并批量获取更新，两端不阻塞。传输层首选共享内存 + mmap 双缓冲（A/B 交替，Tick 边界 swap，零锁竞争），降级方案为 Unix Domain Socket，gRPC 仅用于与原版兼容。"
+    - text: ".NET 仿真引擎采用 ECS（Entity-Component-System）架构以最大化缓存命中率。机器定义 TS = Component 模板（定义组件及初始参数），Entity 仅在收到“创建了一个实体”的事实后才组装，模拟类 TS = System 的自定义扩展。批量发布事实与批量应用更新均采用脏区标记机制，模拟路径不走原版序列化/反序列化。"
+    - text: "GUI 替代 Minecraft 原版所有 GUI 交互。Java 侧参考 ModernUI-MC：MenuScreen<T extends AbstractContainerMenu> 继承 AbstractContainerScreen<T> + MenuScreenFactory，保留容器菜单基础设施（slot 逻辑、JEI instanceof 检测）。渲染分层（原版表面 + 网页背板）：背板（背景层）是 Web 内容铺满整个 GUI 区域，由 .NET 侧 OSR 渲染器离屏渲染为帧缓冲再作为纹理嵌入 MC 渲染管线；表面（前景层）是原版渲染（所有槽位：玩家槽+机器槽 + 标准 chrome）浮在网页之上由 Java 绘制。网页作者无需为槽打洞，槽位交互全部直通 Java（命中槽 → slotClick，未命中 → 漏给网页）。OSR 选型见决策 12（拍板 CefSharp/CEF·Chromium OSR——GUI 已独立进程故体积不敏感；Photino 出局、Ultralight 弃选）。非实时操作走异步批量事实。"
+    - text: "GUI 帧表差异同步：前端维护帧表（frame table），后端只发脏页差异（dirty page diff）；槽位坐标来自机器定义（Component 模板），Java 容器菜单与网页布局同源对齐。GUI 拆为独立 .NET 进程承载 CefSharp/CEF（Chromium OSR）渲染器（崩溃不影响仿真；进程分离令 CEF 体积代价可接受）：帧缓冲走共享内存（mmap）传给 Java 上传纹理，交互走 RPC（GUI 非极限延迟敏感），状态由仿真侧推送。"
+    - text: "机器权威状态在 .NET 侧，天然抗区块卸载。支持浏览器远程管理机器（开关机、调节流阀），对标数字孪生需求。"
+    - text: "项目最初考虑用 Rust 做极致优化，为便于分发而改用 .NET 8。"
+    - text: "JS 挂载点的调用粒度是按机器类型而非按机器实例：一类机器对应一个 JS 挂载点，一次调用处理该类所有实例。每类机器天然自成一线程，持有独立的 JS 引擎实例，因此 JS 引擎不需要多线程支持。"
+    - text: ".NET 侧 TS 执行管线：/reload 期间用 tsc 或 esbuild 将 TS 编译为 JS，再由 QuickJS 预编译为字节码；运行时直接加载字节码执行，跳过解析。QuickJS 通过 P/Invoke 调用 C API，体积约 1MB，支持大量轻量实例。"
+    - text: ".NET 后端绕开了原版序列化/反序列化，机器权威状态不走 MC 存档格式，因此嵌入 LiteDB（纯 C# 文档数据库，零原生依赖，单文件）自管存档。数据库不在模拟热路径上，仅启动加载/定期存档/关机保存。"
+    - text: "IO 职责划分（所有权反转）：InputBus 负责配方匹配 + 烘焙参数计算（计算重但数量少），被动接收 Java 物品事实；MachineCore 只管运行中状态——接受 InputBus 传递的配方和烘焙参数执行烘焙、缓存输出结果、存储'机器能否正常工作'状态；OutputBus 尝试弹出（检测堵塞→有空间则拉取→向关联 InputBus 推送）。核心动机：消除竞争和冗余计算。多方块 N:M:K。"
+    - text: "TS 机器定义以数据包（datapack）形式分发，不再作为独立 ts-engine npm 包。ts-engine/ 目录已废弃。TS 引擎不需要独立目录（引用 GraalJS/QuickJS 等已有技术栈，不是自研引擎）。AIC 应预定义基于原版的参考机器供开发者参照接口用法：高速熔炉（经典输入-处理-输出）、高速自动合成台（被充能即持续工作，展示 Java 世界→机器状态事实传递）、高速漏斗（物流/多方块结构：相邻漏斗合并为单一后端实体模拟）、农场（大范围多方块/实体管理，展示'世界变更监听中心'集中管理接口 + Java 侧 TS 接口）。"
+    - text: "禁止为'尚未实现'的功能生成 wiki 页面（如错误处理、配置系统、日志系统等）。当前项目处于骨架阶段，只记录已确定的架构决策和已存在的代码结构。"
+    - text: "禁止为薄层外部依赖生成独立页面（如 Flywheel、NeoForge 加载器、.NET 运行时等），这些信息应内嵌在对应的模块页面中。"
+    - text: "禁止生成'无前端 UI 代码'之类的否定性页面——本项目是 Minecraft Mod + .NET 后端，不包含 Web 前端样式是显而易见的。"
+
+  documents:
+    - title: "项目概述"
+      goal: "整体介绍项目目标、技术选型、模块分层"
+      template: |
+        ## 项目目标
+        ## 技术选型与历史决策
+        ## 模块分层概览
+        ## 许可证与贡献
+
+    - title: "核心架构设计"
+      goal: "总览架构决策的要点与关联，不展开实现细节（细节在子页面）"
+      template: |
+        ## 异步批量通信与双缓冲
+        ## ECS 架构与脏区驱动
+        ## GUI 系统（Screen 拦截 + 原版表面/网页背板分层 + 交互/状态分层）
+        ## TypeScript 机器定义层
+        ## 抗区块卸载与数字孪生
+        ## 架构决策索引（指向各子页面）
+
+    - title: "Java NeoForge 模组"
+      goal: "Java 层的整体职责、事实发布机制、编码规范"
+      hints: "Java 层是 Minecraft 前端，负责每 MC Tick 批量发布事实/获取更新，不实时调用 .NET 后端；GUI 相关见独立的 GUI 系统子项目"
+
+    - title: ".NET 仿真引擎"
+      goal: "SimulationEngine 的总体架构：ECS 布局、BSP 管线概览、线程模型"
+      hints: "这是父页面，概述仿真引擎全貌，具体机制见子页面"
+
+    - title: "模拟管线与投机执行"
+      goal: "BSP 三相位管线、16 sub-tick 投机执行、快照/回退/仲裁机制、变频调度"
+      parent: ".NET 仿真引擎"
+      hints: "Phase -1 Snapshot → Phase 0-2 BSP → Phase 3 Reconcile → Phase 4 Commit；per-entity 回退；sub-tick 纯函数复用"
+
+    - title: "IO 模型与配方匹配"
+      goal: "IO 所有权反转 + 职责划分（InputBus 配方匹配+烘焙参数计算 / MachineCore 运行状态+烘焙+缓存 / OutputBus 尝试弹出）、倒排索引、xxHash3 变动缓存"
+      parent: ".NET 仿真引擎"
+      hints: "IO 持有机器而非机器持有 IO；配方匹配+烘焙参数计算下放 InputBus（计算重但数量少）；MachineCore 只管运行中状态（接受配方烘焙、缓存输出、存储可工作状态）；OutputBus 尝试弹出；消除竞争与冗余计算；多方块 N:M:K"
+
+    - title: "持久化与 TS 执行"
+      goal: "LiteDB 存档管理、QuickJS 引擎集成、TS 编译管线（tsc/esbuild → 字节码）"
+      parent: ".NET 仿真引擎"
+      hints: "LiteDB 不在热路径；QuickJS P/Invoke 按机器类型批处理；/reload 时编译字节码"
+
+    - title: "GUI 系统"
+      goal: "跨 Java/.NET 的 GUI 子系统总览：Screen 拦截、原版表面/网页背板分层、交互/状态分层、帧表同步、OSR 选型"
+      hints: "GUI 是跨语言子项目：Java 侧负责 Screen 拦截与原版表面渲染（槽位+chrome），.NET 侧负责 CefSharp/CEF（Chromium OSR）背板内容与帧表；这是父页面，具体机制见子页面"
+
+    - title: "Screen 拦截与渲染分层"
+      goal: "Java 侧 MenuScreen/MenuScreenFactory 拦截、原版表面/网页背板分层、槽位交互直通 Java"
+      parent: "GUI 系统"
+      hints: "继承 AbstractContainerScreen 保留容器菜单基础设施（slot 逻辑、JEI instanceof 检测）；渲染分层翻转：背板（背景层）= Web 内容铺满由 .NET OSR 渲染器离屏渲染为纹理，表面（前景层）= 原版渲染所有槽位（玩家槽+机器槽）+chrome 浮在网页上由 Java 绘制；网页无需为槽打洞；槽位交互直通 Java（命中槽→slotClick，未命中→漏给网页）"
+
+    - title: "交互层与状态层分离"
+      goal: "实时交互（渲染帧率）与异步状态（tick）分离的原则，解释异步架构下 UI 为何不卡"
+      parent: "GUI 系统"
+      hints: "Minecraft 渲染循环与游戏 tick 解耦（ModernUI 挂 RenderFrameEvent 每帧驱动动画）；按钮 hover/点击/拖拽由 WebView 或 Java 容器菜单本地实时处理；机器进度/配方结果走异步批量通道；Web 侧用 CSS transition 在 tick 值间插值"
+
+    - title: "WebView 服务与帧表同步"
+      goal: ".NET GuiServer 的 CefSharp/CEF（Chromium OSR）集成、帧表差异同步、GUI 进程分离、数字孪生远程管理"
+      parent: "GUI 系统"
+      hints: "OSR 是硬需求（网页作为纹理嵌入 MC 渲染管线）：拍板 CefSharp/CEF·Chromium OSR（GUI 独立进程故体积不敏感），Photino/WebView2/WebKitGTK 不支持 OSR 已出局、Ultralight 已评估弃选；帧表+脏页差异；帧缓冲走共享内存传给 Java 上传纹理，交互走 RPC；GUI 独立进程承载；浏览器远程管理机器（数字孪生）"
+
+    - title: "跨语言通信与 Proto 协议"
+      goal: "proto/ 接口契约、双缓冲传输策略、降级方案"
+      hints: "模拟路径不走序列化；gRPC 仅用于与原版兼容的降级通道"
+
+    - title: "构建系统与依赖管理"
+      goal: "三语言栈的构建工具、版本管理、镜像配置、开发者规范"
+
+    - title: "开源策略与可插拔架构"
+      goal: "核心（.NET 仿真引擎 + 协议契约）与壳（Java 渲染入口 / GUI 服务）的边界、可替换性设计、开源协作模式"
+      hints: "仿真引擎 + proto 协议是核心不可替换；Java 层和 GUI 服务都是壳（shell），第三方可替换为其他渲染方案或轻量 WebView 实现；CEF 是默认选择但非强制绑定；接口契约（帧缓冲格式/RPC 协议/事实格式）是壳的替换边界"
+
+    - title: "参考机器与示例实现"
+      goal: "AIC 预定义的基于原版的参考机器，展示各接口能力供开发者参照"
+      hints: "高速熔炉（经典输入-处理-输出）、高速自动合成台（被充能即持续工作而非红石脉冲触发，展示 Java 世界→机器状态事实传递）、高速漏斗（物流系统 + 多方块结构：相邻漏斗合并为单一后端实体模拟）、农场（大范围多方块/实体管理，展示'世界变更监听中心'——类似 ModernUI 集中管理点击行为的接口 + 其他 Java 侧 TS 接口）；TS 引擎不需独立目录（引用 GraalJS/QuickJS）"
+
+    - title: "业务术语表"
+      goal: "项目专有术语定义（GoblinTechMotive、goblincoders、基准、BSL 1.1、CLA 等）"
+
+knowledgecard:
+  notes:
+    - text: "TypeScript 是数据包类似物（同 datapack 定位，不是脚本引擎）：Java/.NET 两端各自独立加载同一套 TS 文件注册机器并各自管理执行（Java GraalJS 管 Level 交互，.NET QuickJS 管模拟后端），不存在共享 TS 引擎组件。三类脚本严格区分作用域：基本定义（静态注册）、模拟类（.NET 管线挂载）、交互类（Java Level 挂载）。"
+    - text: "JS 挂载点按机器类型批处理，每类型一线程一引擎实例，不需要多线程 JS 引擎支持。"
+    - text: "GUI 是跨语言子项目（独立成模块）：Java 侧 Screen 拦截（MenuScreen extends AbstractContainerScreen + MenuScreenFactory）+ 原版表面渲染；.NET 侧 CefSharp/CEF（Chromium OSR）背板内容 + 帧表同步。渲染分层（原版表面 + 网页背板）：背板（背景层）= Web 内容铺满由 CEF OSR 离屏渲染为纹理，表面（前景层）= 原版渲染所有槽位（玩家槽+机器槽）+chrome 浮在网页上由 Java 绘制。网页无需为槽打洞，槽位交互全部直通 Java（命中槽→slotClick，未命中→漏给网页），非实时操作走异步批量事实。"
+    - text: "OSR WebView 选型（决策 12，已拍板）：网页需作为纹理嵌入 MC 渲染管线，必须离屏渲染。拍板 CefSharp/CEF·Chromium OSR（~100MB+，BSD 商用无限制）——GUI 拆为独立 .NET 进程后 Chromium 体积/内存代价不再敏感，换来完整 Web 标准与最高成熟度；Ultralight（WebKit fork，轻量但成熟度低/无 WebGL/核心专有商用超 $100K 需授权）已评估弃选；原生 WebView 抽象（Photino/WebView2/WebKitGTK/WKWebView）均窗口式不支持 OSR 已出局。GUI 独立进程：帧缓冲走共享内存传 Java 上传纹理，交互走 RPC，状态由仿真侧推送。"
+    - text: "GUI 交互层与状态层分离：按钮 hover/点击/拖拽等交互由 WebView 或 Java 容器菜单本地实时处理（渲染帧率 60+Hz），机器进度/配方结果等状态走异步批量通道（20Hz tick）。Minecraft 渲染循环与游戏 tick 解耦，异步批量不影响操作手感；Web 侧可用 CSS transition 在 tick 值之间插值。"
+    - text: "跨语言通信采用异步批量模式 + 双缓冲（共享内存 mmap 首选），不是实时 gRPC 调用。"
+    - text: "持久化用 LiteDB（纯 C# 文档数据库），数据库不在模拟热路径上。"
+    - text: "IO 职责划分（所有权反转）：InputBus 负责配方匹配 + 烘焙参数计算（计算重但数量少），被动接收 Java 物品事实；MachineCore 只管运行中状态——接受 InputBus 传递的配方和烘焙参数执行烘焙、缓存输出结果、存储'机器能否正常工作'状态；OutputBus 尝试弹出（检测堵塞→有空间则拉取→向关联 InputBus 推送）。核心动机：消除竞争和冗余计算。多方块 N:M:K。"
+    - text: "16 sub-tick是投机执行，MC Tick边界是提交点。每个MC Tick开始时做per-entity快照，Java事实到达后只回退受影响实体（O(受影响数)而非O(总数)），应用事实后下轮sub-tick自然推进。sub-tick模拟逻辑是纯函数，正常执行和回退后重放用同一套代码。"
+    - text: "禁止生成'尚未实现'的知识卡片（错误处理、配置系统、日志系统等）。"
+    - text: "禁止为外部依赖生成独立卡片（Flywheel、NeoForge、.NET Runtime），信息内嵌在模块卡片中。"

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GoblinCoders.AsyncIndustrial.SimulationEngine</RootNamespace>
+    <AssemblyName>AsyncIndustrial.SimulationEngine</AssemblyName>
+    <Version>0.1.0</Version>
+    <Authors>GoblinTechMotive</Authors>
+    <Description>High-speed industrial simulation engine for AsyncIndustrialCore</Description>
+    <Copyright>Copyright (c) 2026 GoblinTechMotive. Licensed under BSL 1.1.</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="LICENSE.BSL1.1" />
+  </ItemGroup>
+
+</Project>

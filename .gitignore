@@ -1,0 +1,59 @@
+# === Java / Gradle ===
+build/
+bin/
+.gradle/
+run/
+java/**/build/
+java/**/.gradle/
+java/run/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# === .NET ===
+dotnet/**/bin/
+dotnet/**/obj/
+dotnet/**/*.user
+dotnet/**/*.suo
+*.nupkg
+
+# === Node / TypeScript ===
+ts-engine/node_modules/
+ts-engine/dist/
+*.tsbuildinfo
+
+# === IDE ===
+.idea/
+*.iml
+.vs/
+.vscode/
+.eclipse/
+**/.eclipse/
+.project
+.classpath
+.settings/
+*.swp
+*.swo
+*~
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Build artifacts ===
+out/
+target/
+dist/
+
+# === Logs ===
+*.log
+logs/
+
+# === Environment ===
+.env
+.env.local
+
+# === Qoder RepoWiki ===
+# 自动生成的 wiki 页面（可从 knowledge/ + wiki_plan.yaml 重建）
+.qoder/repowiki/zh/
+# 保留：.qoder/repowiki/knowledge/zh/（知识卡片）和 wiki_plan.yaml

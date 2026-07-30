@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: java_mod
+title: AsyncIndustrialCore NeoForge Java 模组
+scope:
+    - java/
+source_files: []
+depends_on: []
+related_to:
+    - path: dotnet_projects
+field_sources:
+    architecture_design: user
+    overview: user

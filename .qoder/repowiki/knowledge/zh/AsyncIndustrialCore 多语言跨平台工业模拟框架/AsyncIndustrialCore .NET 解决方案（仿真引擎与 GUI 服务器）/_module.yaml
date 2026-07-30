@@ -1,0 +1,13 @@
+schema_version: 1
+module_path: dotnet_projects
+title: AsyncIndustrialCore .NET 解决方案（仿真引擎与 GUI 服务器）
+scope:
+    - dotnet/
+source_files: []
+depends_on: []
+related_to:
+    - path: java_mod
+field_sources:
+    architecture_design: user
+    overview: user
+    tech_stack: user

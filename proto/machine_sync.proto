@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: CC-BY-4.0
+// Copyright (c) 2026 GoblinTechMotive
+
+syntax = "proto3";
+
+package asyncindustrial.v1;
+
+option java_package = "com.goblincoders.asyncindustrial.proto";
+option csharp_namespace = "GoblinCoders.AsyncIndustrial.Proto";
+
+// 机器状态同步服务
+service MachineSyncService {
+  // 获取机器当前状态
+  rpc GetMachineState (MachineStateRequest) returns (MachineStateResponse);
+  // 批量更新机器状态
+  rpc BatchUpdateMachines (BatchUpdateRequest) returns (BatchUpdateResponse);
+  // 订阅机器状态变更流
+  rpc SubscribeMachineEvents (SubscribeRequest) returns (stream MachineEvent);
+}
+
+message MachineStateRequest {
+  string machine_id = 1;
+  string world_id = 2;
+}
+
+message MachineStateResponse {
+  string machine_id = 1;
+  string machine_type = 2;
+  bytes state_data = 3;
+  int64 tick_count = 4;
+}
+
+message BatchUpdateRequest {
+  repeated MachineUpdate updates = 1;
+}
+
+message MachineUpdate {
+  string machine_id = 1;
+  bytes state_data = 2;
+}
+
+message BatchUpdateResponse {
+  int32 success_count = 1;
+  int32 failure_count = 2;
+}
+
+message SubscribeRequest {
+  string world_id = 1;
+  repeated string machine_types = 2;
+}
+
+message MachineEvent {
+  string machine_id = 1;
+  string event_type = 2;
+  bytes payload = 3;
+  int64 timestamp = 4;
+}

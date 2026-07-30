@@ -1,0 +1,121 @@
+# AsyncIndustrialCore - AI Agent 项目规则
+
+> 本文件定义了 AI 编码助手在本项目中工作时必须遵守的规则。
+> 所有 AI Agent（包括但不限于 Cursor、Copilot、Qoder、Windsurf 等）在操作本仓库代码时，必须严格遵循以下条款。
+
+---
+
+## 一、协议分层（最高优先级）
+
+本项目采用**单仓库多协议**模式，不同目录适用不同开源协议：
+
+| 目录 | 协议 | 约束 |
+|------|------|------|
+| `java/` | Apache-2.0 | 自由使用、修改、分发、商用 |
+| `dotnet/` | BSL 1.1 | 源码公开，**禁止修改核心后分发**，**禁止未经授权的商业使用** |
+| `ts-engine/` | MIT | 完全自由 |
+| `proto/` | CC-BY-4.0 | 自由使用，需注明出处 |
+
+### 强制规则：
+
+1. **绝不允许**将 `dotnet/` 目录下的代码以 Apache-2.0 或 MIT 协议发布或建议他人如此操作
+2. **绝不允许**移除或修改任何目录下的 LICENSE 文件
+3. **绝不允许**在 `dotnet/` 目录下的源文件中移除 `SPDX-License-Identifier: BSL-1.1` 标识
+4. 当用户询问协议问题时，必须准确告知分层协议结构，不得混淆
+5. 生成代码时，必须根据目标目录自动添加正确的协议头注释
+
+---
+
+## 二、代码生成规范
+
+### Java 层 (`java/`)
+
+- 每个 `.java` 文件头部必须包含：
+  ```java
+  // SPDX-License-Identifier: Apache-2.0
+  // Copyright (c) 2026 GoblinTechMotive
+  ```
+- 遵循 NeoForge Mod 开发规范（Java 25+）
+- 包名格式：`com.goblincoders.asyncindustrial.*`
+
+### .NET 层 (`dotnet/`)
+
+- 每个 `.cs` 文件头部必须包含：
+  ```csharp
+  // SPDX-License-Identifier: BSL-1.1
+  // Copyright (c) 2026 GoblinTechMotive
+  ```
+- 核心引擎类使用 `internal` 访问修饰符，不对外暴露实现细节
+- 公共接口通过 `proto/` 中定义的协议暴露
+- 命名空间格式：`GoblinCoders.AsyncIndustrial.*`
+
+### TS 引擎 (`ts-engine/`)
+
+- 每个 `.ts` 文件头部必须包含：
+  ```typescript
+  // SPDX-License-Identifier: MIT
+  // Copyright (c) 2026 GoblinTechMotive
+  ```
+
+### 协议规范 (`proto/`)
+
+- `.proto` 文件头部包含：
+  ```protobuf
+  // SPDX-License-Identifier: CC-BY-4.0
+  // Copyright (c) 2026 GoblinTechMotive
+  ```
+
+---
+
+## 三、架构约束
+
+1. **Java 层与 .NET 层之间**只通过 `proto/` 中定义的接口协议通信（gRPC / WebSocket），不得直接引用对方内部实现
+2. **TS 附加包**通过 TS 引擎的 `require/import` 接口加载，不构成对核心代码的衍生作品
+3. **.NET 核心引擎**的模拟逻辑不得通过 Java 层或 TS 层暴露内部实现细节
+4. 修改 `dotnet/simulation-engine/` 或 `dotnet/gui-server/` 的核心逻辑时，必须提醒用户此代码受 BSL 1.1 保护
+
+---
+
+## 四、版本策略
+
+1. **主开发版本**：Minecraft 26.1.2 + NeoForge
+2. **基准设计目标**：Minecraft 26.3+（Java 壳内部接口命名以此为准）
+3. **分支版本**：Minecraft 1.21.1 + NeoForge
+4. **保留版本**：Minecraft 1.20.1 + Forge（网易特供）
+5. **Fabric / 其他版本**：不在本仓库范围内，由社区自行 fork
+6. Java 壳外部套兼容壳适配不同 MC 版本，内部接口不随版本变化
+
+---
+
+## 五、贡献与 CLA
+
+1. 任何对 `dotnet/` 目录的修改建议，必须提醒贡献者需签署 CLA
+2. 不得建议用户绕过 CLA 直接提交 .NET 层代码
+3. 社区贡献的 TS 附加包不受 CLA 约束，版权归作者
+
+---
+
+## 六、商业化保护
+
+1. 不得生成任何将 .NET 核心引擎"开源化"（转为 Apache/MIT/GPL）的建议或代码
+2. 不得帮助用户规避 BSL 1.1 的商业使用限制
+3. 如用户询问如何将 .NET 核用于商业项目，应引导至商业授权流程
+4. Java 层的 Apache-2.0 允许任何商业使用，无需额外限制
+
+---
+
+## 七、文件操作规则
+
+1. 创建新文件时，必须根据所在目录自动添加正确的 SPDX 协议头
+2. 不得创建任何与现有 LICENSE 文件冲突的协议声明
+3. 移动文件跨目录时，必须更新协议头标识
+4. 删除 LICENSE 文件前必须获得用户明确确认
+
+---
+
+## 八、构建与发布
+
+1. Java 构建产物（Jar）中必须包含 Apache-2.0 协议文本
+2. .NET 构建产物中必须附带 BSL 1.1 协议文件
+3. 发布时不得将不同协议的代码混合打包为单一协议产物
+4. TS 附加包由作者自行决定协议，框架不做限制

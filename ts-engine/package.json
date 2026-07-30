@@ -1,0 +1,25 @@
+{
+  "name": "@goblincoders/async-industrial-ts-engine",
+  "version": "0.1.0",
+  "description": "TypeScript scripting engine bridge for AsyncIndustrialCore",
+  "license": "MIT",
+  "author": "GoblinTechMotive",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/"
+  },
+  "keywords": [
+    "minecraft",
+    "neoforge",
+    "typescript",
+    "scripting",
+    "industrial"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

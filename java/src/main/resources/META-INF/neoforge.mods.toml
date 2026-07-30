@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "Apache-2.0"
+issueTrackerURL = "https://github.com/GoblinTechMotive/AsyncIndustrialCore/issues"
+
+[[mods]]
+modId = "asyncindustrial"
+version = "${version}"
+displayName = "AsyncIndustrialCore"
+authors = "GoblinTechMotive"
+description = '''
+Async Industrial Core - A NeoForge machine framework library.
+Features Flywheel-based world rendering, .NET-powered simulation backend,
+and cross-platform TypeScript scripting engine.
+
+Java layer: Apache-2.0 (free to fork, modify, and use commercially)
+.NET core: BSL 1.1 (source available, commercial license required for production use)
+TS engine: MIT (fully open for community development)
+'''
+
+[[dependencies.asyncindustrial]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.1.2.53-beta,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.asyncindustrial]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1.2,)"
+ordering = "NONE"
+side = "BOTH"
