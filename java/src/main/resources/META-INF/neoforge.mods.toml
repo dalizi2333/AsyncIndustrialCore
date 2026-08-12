@@ -32,7 +32,9 @@ versionRange = "[26.1.2,)"
 ordering = "NONE"
 side = "BOTH"
 
-# Flywheel-AIC：渲染引擎（官方 26.1.2 未发布，使用本地 Maven 的 AIC 分支产物）
+# Flywheel：AIC 通过 jar-in-jar 内置（参考 Create 内置 Ponder 的模式）
+# 外部已加载同 modId 的 Flywheel 时 FML 跳过内嵌版本，自动改用外部导入的；
+# required 由内嵌或外部版本满足
 [[dependencies.asyncindustrial]]
 modId = "flywheel"
 type = "required"
