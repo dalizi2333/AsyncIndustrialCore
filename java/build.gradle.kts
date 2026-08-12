@@ -31,7 +31,11 @@ repositories {
     maven("https://libraries.minecraft.net/")
     maven("https://neoforged.forgecdn.net/releases")
     maven("https://neoforged.forgecdn.net/mojang-meta")
+    // Flywheel（Create 团队 Maven，无国内镜像，需代理）
+    maven("https://maven.createmod.net")
 }
+
+// dotNetChecker 已发布到本地 Maven（com.goblincoders:dotNetChecker:1.0.0）
 
 neoForge {
     version = "26.1.2.53-beta"
@@ -51,6 +55,17 @@ neoForge {
             server()
         }
     }
+}
+
+dependencies {
+    // Flywheel-AIC：编译期引用 API jar，运行时加载完整 mod（bundle jar 含 api/common/backend）
+    // 产物来自 ../Flywheel-git 26.1.2/dev-aic 分支 publishToMavenLocal，官方 26.1.2 发布后可切回远程坐标
+    val flywheelVersion = rootProject.properties["flywheel_version"].toString()
+    compileOnly("dev.engine_room.flywheel:flywheel-neoforge-api-26.1.2:$flywheelVersion")
+    runtimeOnly("dev.engine_room.flywheel:flywheel-neoforge-26.1.2:$flywheelVersion")
+
+    // dotNetChecker：运行时强制依赖（确保玩家有 .NET Runtime），编译期不引用其 API
+    runtimeOnly("com.goblincoders:dotNetChecker:1.0.0")
 }
 
 tasks.jar {
