@@ -54,6 +54,5 @@ logs/
 .env.local
 
 # === Qoder RepoWiki ===
-# 自动生成的 wiki 页面（可从 knowledge/ + wiki_plan.yaml 重建）
-.qoder/repowiki/zh/
-# 保留：.qoder/repowiki/knowledge/zh/（知识卡片）和 wiki_plan.yaml
+# 空壳阶段 Repo Wiki 未就绪，整个目录不纳入版本控制
+.qoder/
