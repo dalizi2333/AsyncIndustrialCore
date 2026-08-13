@@ -4,6 +4,7 @@
 package com.goblincoders.asyncindustrial.blockentity;
 
 import com.goblincoders.asyncindustrial.registry.AicBlockEntityTypes;
+import dev.engine_room.flywheel.lib.visualization.VisualizationHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -48,6 +49,17 @@ public class AicFurnaceBlockEntity extends AbstractFurnaceBlockEntity {
 
 	public AicFurnaceBlockEntity(BlockPos pos, BlockState state) {
 		super(AicBlockEntityTypes.FURNACE.get(), pos, state, RecipeType.SMELTING);
+	}
+
+	@Override
+	public void setBlockState(BlockState state) {
+		boolean wasLit = getBlockState().getValue(AbstractFurnaceBlock.LIT);
+		boolean isLit = state.getValue(AbstractFurnaceBlock.LIT);
+		super.setBlockState(state);
+		// LIT 变化 → 通知 Flywheel visual 切换主体纹理模型（furnace ↔ furnace_on）
+		if (wasLit != isLit && level != null && level.isClientSide()) {
+			VisualizationHelper.queueUpdate(this);
+		}
 	}
 
 	@Override
