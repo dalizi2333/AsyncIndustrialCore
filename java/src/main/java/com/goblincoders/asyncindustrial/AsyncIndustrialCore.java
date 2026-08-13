@@ -3,9 +3,15 @@
 
 package com.goblincoders.asyncindustrial;
 
+import com.goblincoders.asyncindustrial.client.AicClient;
+import com.goblincoders.asyncindustrial.registry.AicBlockEntityTypes;
+import com.goblincoders.asyncindustrial.registry.AicBlocks;
+import com.goblincoders.asyncindustrial.registry.AicItems;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,6 +36,16 @@ public class AsyncIndustrialCore {
     public static final Logger LOGGER = LoggerFactory.getLogger(AsyncIndustrialCore.class);
 
     public AsyncIndustrialCore(IEventBus modEventBus) {
+        AicBlocks.BLOCKS.register(modEventBus);
+        AicBlockEntityTypes.BLOCK_ENTITY_TYPES.register(modEventBus);
+        AicItems.ITEMS.register(modEventBus);
+
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
+            // 方法引用触发 AicClient 类加载：PartialModel 静态字段须在
+            // ModelEvent.RegisterStandalone 前创建，故在构造期尽早加载
+            modEventBus.addListener(AicClient::onClientSetup);
+        }
+
         modEventBus.addListener(this::commonSetup);
         LOGGER.info("AsyncIndustrialCore initializing...");
     }
