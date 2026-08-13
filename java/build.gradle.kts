@@ -16,16 +16,8 @@ java {
     withSourcesJar()
 }
 
-// 资产单一数据源：模型/纹理/blockstates/lang/loot 统一放在兄弟仓库 AIC-Texture
-// （Blockbench 工程 furnace.bbmodel 不入资源包）
-sourceSets {
-    main {
-        resources {
-            srcDir(rootProject.file("../AIC-Texture"))
-            exclude("*.bbmodel")
-        }
-    }
-}
+// 资源内嵌于 java/src/main/resources（assets/data），仓库自包含、远程可复现
+// （2026-08-14 前曾外挂兄弟仓库 AIC-Texture 作单一数据源，已废弃）
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
