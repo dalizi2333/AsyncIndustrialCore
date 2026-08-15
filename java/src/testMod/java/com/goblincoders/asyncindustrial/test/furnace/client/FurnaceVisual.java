@@ -73,13 +73,16 @@ public class FurnaceVisual extends AbstractBlockEntityVisual<AicFurnaceBlockEnti
 				.setChanged();
 	}
 
+	/** 视觉状态走 Baseline 契约；LIT 以 blockState 为权威（客户端 furnaceState 不随 dataAccess 同步）。 */
+	private com.goblincoders.asyncindustrial.baseline.render.AicMachineVisualState visualState(float fanAngle) {
+		return AicFurnaceVisualState.from(blockEntity.furnaceState(), AicIdentifierMappings.toAic(facing), fanAngle)
+				.withLit(blockEntity.getBlockState().getValue(AbstractFurnaceBlock.LIT));
+	}
+
 	@Override
 	public void beginFrame(Context ctx) {
-		// 视觉状态统一走 Baseline 契约（facing/lit/进度/风扇角度）
-		var visualState = AicFurnaceVisualState.from(
-				blockEntity.furnaceState(), AicIdentifierMappings.toAic(facing), angle);
 		float time = level.getGameTime() + ctx.partialTick();
-		if (lastTime >= 0F && visualState.lit()) {
+		if (lastTime >= 0F && visualState(angle).lit()) {
 			angle += (time - lastTime) * SPEED;
 		}
 		lastTime = time;
@@ -94,8 +97,7 @@ public class FurnaceVisual extends AbstractBlockEntityVisual<AicFurnaceBlockEnti
 
 	@Override
 	public void update(float partialTick) {
-		boolean lit = AicFurnaceVisualState.from(
-				blockEntity.furnaceState(), AicIdentifierMappings.toAic(facing), angle).lit();
+		boolean lit = visualState(angle).lit();
 		if (lit != litState) {
 			litState = lit;
 			// stealInstance：把 body 迁移到新模型 instancer，避免删建抖动
