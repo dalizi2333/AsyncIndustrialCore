@@ -21,7 +21,7 @@ TS engine: MIT (fully open for community development)
 [[dependencies.asyncindustrial]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.1.2.53-beta,)"
+versionRange = "[26.1.2.76,)"
 ordering = "NONE"
 side = "BOTH"
 
