@@ -7,6 +7,8 @@ plugins {
 }
 
 import org.gradle.api.GradleException
+import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.jvm.tasks.Jar
 
 group = rootProject.properties["group"].toString()
 version = rootProject.properties["version"].toString()
@@ -142,8 +144,9 @@ dependencies {
     // testMod（示例机器）依赖 Baseline + main Adapter
     "testModImplementation"(baseline.output)
     "testModImplementation"(sourceSets.main.get().output)
-    // 单元测试引用 Baseline 与 testMod 示例机器（无 MC 逻辑测试）
+    // 单元测试引用 Baseline、API 与 testMod 示例机器（无 MC 逻辑测试）
     testImplementation(baseline.output)
+    testImplementation(api.output)
     testImplementation(testMod.output)
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -239,33 +242,64 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// api source set 参与 build（其 jar 单独打包为后续工作）
+// api source set 参与 build，并提供可单独发布的 api jar
 tasks.named("build") {
     dependsOn(api.classesTaskName)
 }
 
-// API 边界检查（轻量版，参考 Flywheel）：api 不得 import baseline 内部类
+val apiJar = tasks.register<Jar>("apiJar") {
+    group = "build"
+    description = "打包反射式 API（不包含任何 baseline/main 内部类，可单独发布）"
+    archiveBaseName.set("AsyncIndustrialCore-api")
+    from(api.output)
+    manifest {
+        attributes(
+            "Specification-Title" to "AsyncIndustrialCore API",
+            "Specification-Vendor" to "GoblinTechMotive",
+            "Specification-Version" to "0.1.0",
+        )
+    }
+}
+
+tasks.named("assemble") {
+    dependsOn(apiJar)
+}
+
+// API 边界检查（参考 Flywheel 的轻量版）：
+// 1. api 源码不得 import 任何兄弟内部包（baseline/main 等），只允许 .api. 自身
+// 2. api 编译 classpath 不得包含项目依赖（必须可单独打包）
+// 反射/代理通过类名字符串访问是设计允许的，不检查字符串字面量
 val apiCheck = tasks.register("apiCheck") {
     group = "verification"
-    description = "检查 api source set 不引用 baseline 内部类"
+    description = "检查 api source set 不引用内部实现（import 与项目依赖双重检查）"
     dependsOn(api.classesTaskName)
     doLast {
         val apiDir = layout.projectDirectory.dir("src/api/java").asFile
-        val violations = apiDir.walkTopDown()
+        val violations = mutableListOf<String>()
+
+        apiDir.walkTopDown()
             .filter { it.isFile && it.extension == "java" }
-            .flatMap { file ->
-                file.readLines().mapIndexedNotNull { index, line ->
-                    if (line.trimStart().startsWith("import com.goblincoders.asyncindustrial.baseline")) {
-                        "${file.relativeTo(apiDir)}:${index + 1}: $line"
-                    } else {
-                        null
+            .forEach { file ->
+                file.readLines().forEachIndexed { index, line ->
+                    val trimmed = line.trimStart()
+                    if (trimmed.startsWith("import com.goblincoders.asyncindustrial.")
+                            && !trimmed.startsWith("import com.goblincoders.asyncindustrial.api.")) {
+                        violations += "${file.relativeTo(apiDir)}:${index + 1}: $line"
                     }
                 }
             }
-            .toList()
+
+        val projectDependencies = configurations.getByName(api.compileClasspathConfigurationName)
+            .allDependencies
+            .filterIsInstance<ProjectDependency>()
+        if (projectDependencies.isNotEmpty()) {
+            violations += "api 编译 classpath 存在项目依赖（必须可单独打包）: " + projectDependencies.joinToString { it.name }
+        }
+
         if (violations.isNotEmpty()) {
             throw GradleException(
-                "api source set 禁止 import baseline 内部类，发现违规:\n" + violations.joinToString("\n"),
+                "API 边界检查失败（api 只允许依赖自身与 JDK，禁止引用 baseline/main 等内部实现）:\n"
+                        + violations.joinToString("\n"),
             )
         }
     }
