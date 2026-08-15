@@ -20,7 +20,8 @@ class AicApiTest {
 	@Test
 	void apiSurfaceIsPresent() {
 		AicApi api = AicApi.instance();
-		assertEquals("0.1.0", api.version());
+		// 与 Gradle 项目版本保持同步（tasks.test 注入 aic.project.version）
+		assertEquals(System.getProperty("aic.project.version"), api.version());
 		assertTrue(api.isBaselinePresent());
 		assertTrue(api.config().isAvailable());
 	}

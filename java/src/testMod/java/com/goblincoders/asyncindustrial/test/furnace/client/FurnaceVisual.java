@@ -7,8 +7,10 @@ import java.util.function.Consumer;
 
 import org.jetbrains.annotations.Nullable;
 
+import com.goblincoders.asyncindustrial.adapter.AicIdentifierMappings;
 import com.goblincoders.asyncindustrial.test.furnace.AicFurnaceBlockEntity;
 import com.goblincoders.asyncindustrial.test.furnace.AicFurnaceDefinition;
+import com.goblincoders.asyncindustrial.test.furnace.AicFurnaceVisualState;
 
 import dev.engine_room.flywheel.api.instance.Instance;
 import dev.engine_room.flywheel.api.model.Model;
@@ -73,8 +75,11 @@ public class FurnaceVisual extends AbstractBlockEntityVisual<AicFurnaceBlockEnti
 
 	@Override
 	public void beginFrame(Context ctx) {
+		// 视觉状态统一走 Baseline 契约（facing/lit/进度/风扇角度）
+		var visualState = AicFurnaceVisualState.from(
+				blockEntity.furnaceState(), AicIdentifierMappings.toAic(facing), angle);
 		float time = level.getGameTime() + ctx.partialTick();
-		if (lastTime >= 0F && blockEntity.getBlockState().getValue(AbstractFurnaceBlock.LIT)) {
+		if (lastTime >= 0F && visualState.lit()) {
 			angle += (time - lastTime) * SPEED;
 		}
 		lastTime = time;
@@ -89,7 +94,8 @@ public class FurnaceVisual extends AbstractBlockEntityVisual<AicFurnaceBlockEnti
 
 	@Override
 	public void update(float partialTick) {
-		boolean lit = blockEntity.getBlockState().getValue(AbstractFurnaceBlock.LIT);
+		boolean lit = AicFurnaceVisualState.from(
+				blockEntity.furnaceState(), AicIdentifierMappings.toAic(facing), angle).lit();
 		if (lit != litState) {
 			litState = lit;
 			// stealInstance：把 body 迁移到新模型 instancer，避免删建抖动

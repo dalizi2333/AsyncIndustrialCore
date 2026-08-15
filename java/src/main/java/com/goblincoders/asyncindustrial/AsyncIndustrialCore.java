@@ -3,6 +3,7 @@
 
 package com.goblincoders.asyncindustrial;
 
+import com.goblincoders.asyncindustrial.adapter.AicSmokeBootstrap;
 import com.goblincoders.asyncindustrial.adapter.AicTestModBootstrap;
 import com.goblincoders.asyncindustrial.client.AicClient;
 import com.goblincoders.asyncindustrial.config.AicConfigAdapter2612;
@@ -45,12 +46,16 @@ public class AsyncIndustrialCore {
 		// 配置抽象落地（Configuration 库持久化桥接 + Baseline 配置管理器）
 		AicConfigAdapter2612.initialize();
 
+		// 无头冒烟（仅 runServerSmoke 设置 aic.smoke.enabled=true，正常运行零影响）
+		AicSmokeBootstrap.installIfEnabled();
+
 		// 示例/测试机器通过反射加载（testMod 不在正式 jar 时自动跳过）
 		AicTestModBootstrap.registerIfPresent(modEventBus);
 
 		if (FMLEnvironment.getDist() == Dist.CLIENT) {
-			// 方法引用触发 AicClient 类加载；示例机器的 PartialModel 静态字段
-			// 须在 ModelEvent.RegisterStandalone 前创建，故在构造期尽早反射加载
+			// 构造期尽早触发 testMod 客户端类静态初始化：PartialModel 必须在
+			// ModelEvent.RegisterStandalone 前创建，随后再挂 FMLClientSetupEvent
+			AicTestModBootstrap.registerClientModelsEarly();
 			modEventBus.addListener(AicClient::onClientSetup);
 		}
 

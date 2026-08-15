@@ -91,6 +91,7 @@ public final class AicFurnaceLogic implements AicMachineBehavior {
 									context.fuel().tryReplaceFuel(AicItemStack.of(BUCKET), AicItemStack.of(WATER_BUCKET));
 								}
 								furnace.setActiveRecipe(recipe.id());
+								context.onRecipeCompleted().onRecipeCompleted(furnace, recipe);
 								changed = true;
 							}
 							furnace.setCookingProgress(timer);

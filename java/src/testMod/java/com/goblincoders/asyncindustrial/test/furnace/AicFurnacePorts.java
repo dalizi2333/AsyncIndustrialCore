@@ -89,7 +89,12 @@ public final class AicFurnacePorts implements AicInputPort, AicFuelPort, AicOutp
 	public boolean tryReplaceFuel(AicItemStack expected, AicItemStack replacement) {
 		ItemStack fuel = items().get(SLOT_FUEL);
 		if (fuel.is(AicIdentifierMappings.toMc(expected).getItem())) {
-			items().set(SLOT_FUEL, AicIdentifierMappings.toMc(replacement));
+			// 与原版语义一致：只消耗 1 个桶，槽位清空时才放回残留物（水桶），
+			// 堆叠的 N 个桶不会整体消失
+			fuel.shrink(1);
+			if (fuel.isEmpty()) {
+				items().set(SLOT_FUEL, AicIdentifierMappings.toMc(replacement));
+			}
 			return true;
 		}
 		return false;

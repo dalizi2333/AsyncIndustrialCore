@@ -73,13 +73,13 @@ public final class AicFurnaceMachineAdapter implements AicMachineAdapter {
 				.register();
 		FURNACE_ITEM = ItemEntry.cast(registrate.get(name, Registries.ITEM));
 
-		// 方块实体 + NeoForge Capability（ResourceHandler<ItemResource>，兼容旧 IItemHandler）
+		// 方块实体 + NeoForge Capability（ResourceHandler<ItemResource>，按侧面提供槽位约束）
 		FURNACE_ENTITY = registrate.blockEntity(name, AicFurnaceBlockEntity::new)
 				.validBlock(FURNACE_BLOCK)
 				.registerCapability(event -> event.registerBlockEntity(
 						Capabilities.Item.BLOCK,
 						FURNACE_ENTITY.get(),
-						(blockEntity, side) -> blockEntity.itemHandler()))
+						(blockEntity, side) -> blockEntity.itemHandler(side)))
 				.register();
 
 		// 机器注册结果句柄（后续引用以方块/物品条目为准）

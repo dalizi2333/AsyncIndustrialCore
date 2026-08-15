@@ -1,3 +1,4 @@
 {
-	"block.asyncindustrial.furnace": "Reinforced Furnace"
+	"block.asyncindustrial.furnace": "Reinforced Furnace",
+	"itemGroup.asyncindustrial": "AsyncIndustrialCore"
 }

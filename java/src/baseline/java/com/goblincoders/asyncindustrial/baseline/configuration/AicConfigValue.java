@@ -76,6 +76,11 @@ public final class AicConfigValue<T> {
 		return allowedValues;
 	}
 
+	/** 只校验不写入（供两阶段提交使用）。 */
+	public void validateValue(T value) {
+		validate(value);
+	}
+
 	private void validate(T value) {
 		Objects.requireNonNull(value, "value");
 		validateAgainst(validator, value);

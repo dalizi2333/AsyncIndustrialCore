@@ -9,6 +9,7 @@ plugins {
 import org.gradle.api.GradleException
 import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.jvm.tasks.Jar
+import java.util.zip.ZipFile
 
 group = rootProject.properties["group"].toString()
 version = rootProject.properties["version"].toString()
@@ -70,6 +71,8 @@ repositories {
 val baseline = sourceSets.create("baseline")
 val api = sourceSets.create("api")
 val testMod = sourceSets.create("testMod")
+// smoke：无头冒烟测试 source set（仅 runServerSmoke 加载，自动 halt，不进任何 jar）
+val smoke = sourceSets.create("smoke")
 
 // Classpath-only source set：仅携带 Sodium/Iris 运行时依赖（参考 Flywheel 的 compatMain）
 // 其运行时 classpath 延伸到 testMod，确保 runClient 能加载示例机器
@@ -81,6 +84,13 @@ configurations {
         extendsFrom(configurations.named("compileClasspath").get())
     }
     named("testModRuntimeClasspath") {
+        extendsFrom(configurations.named("runtimeClasspath").get())
+    }
+    // smoke 在 main 基础上编译/运行（无 GPU，服务端专用）
+    named("smokeCompileClasspath") {
+        extendsFrom(configurations.named("compileClasspath").get())
+    }
+    named("smokeRuntimeClasspath") {
         extendsFrom(configurations.named("runtimeClasspath").get())
     }
     // 单元测试能引用 testMod 示例机器，并保留 MC/NeoForge 依赖
@@ -114,8 +124,13 @@ neoForge {
         register("asyncindustrial") {
             sourceSet(sourceSets.main.get())
             // 示例/测试机器（强化熔炉）与 Adapter 一起打包为开发期 mod；
-            // 正式 jar 只含 main（框架库本体）
+            // 正式 jar = main Adapter + baseline 核心（baseline 随 jar 打包），
+            // testMod 示例机器不进正式 jar；需要带熔炉的演示包用 demoJar
             sourceSet(testMod)
+            // 无头冒烟类也进入开发期 mod 的 classloader 可见范围，
+            // 但只有 runServerSmoke 设置 aic.smoke.enabled=true 才生效；
+            // smoke 不进任何 jar
+            sourceSet(smoke)
         }
     }
 
@@ -134,6 +149,15 @@ neoForge {
         create("server") {
             server()
         }
+        create("serverSmoke") {
+            server()
+            // 无头冒烟：aic.smoke.enabled=true 触发 AicSmoke 安装监听，
+            // 启动完成后自动校验注册项并 halt 进程，不依赖 timeout；
+            // 普通 runServer/runClient 不设置该属性，行为不变
+            systemProperty("aic.smoke.enabled", "true")
+            sourceSet.set(smoke)
+            gameDirectory.set(layout.projectDirectory.dir("run/smoke"))
+        }
     }
 }
 
@@ -144,6 +168,9 @@ dependencies {
     // testMod（示例机器）依赖 Baseline + main Adapter
     "testModImplementation"(baseline.output)
     "testModImplementation"(sourceSets.main.get().output)
+    // smoke（无头冒烟）依赖 Baseline + main Adapter
+    "smokeImplementation"(baseline.output)
+    "smokeImplementation"(sourceSets.main.get().output)
     // 单元测试引用 Baseline、API 与 testMod 示例机器（无 MC 逻辑测试）
     testImplementation(baseline.output)
     testImplementation(api.output)
@@ -167,8 +194,15 @@ dependencies {
 
     // ===== 26.1.2 依赖策略 =====
 
-    // 强依赖：Configuration（编译 + 运行时）
-    implementation("maven.modrinth:configuration:4.1.2+26.1.2")
+    // Configuration：编译期 API + 运行时 jar-in-jar 内置（与 Registrate 同策略，
+    // 玩家环境不要求额外下载；主 jar 内嵌后 mods.toml 无需手工声明依赖）
+    compileOnly("maven.modrinth:configuration:4.1.2+26.1.2")
+    "jarJar"(runtimeOnly("maven.modrinth:configuration:4.1.2+26.1.2") {
+        version {
+            strictly("[4.1.2+26.1.2, 5.0)")
+            prefer("4.1.2+26.1.2")
+        }
+    })
 
     // Registrate：内置（jarJar），编译期 API + 运行时 jar-in-jar
     compileOnly("com.tterrag.registrate:Registrate:MC26.1-1.5.7")
@@ -215,6 +249,8 @@ dependencies {
 
 tasks.jar {
     archiveBaseName.set("AsyncIndustrialCore")
+    // baseline 核心必须随主 jar 发布（main 直接引用 baseline，缺失会 NoClassDefFoundError）
+    from(baseline.output)
     from(rootProject.file("LICENSE")) {
         rename { "META-INF/LICENSE" }
     }
@@ -228,6 +264,38 @@ tasks.jar {
             "Implementation-Vendor" to "GoblinTechMotive",
         )
     }
+    // CI 断言：防回归，确保 baseline 类真的进了发布产物
+    doLast {
+        val jarFile = archiveFile.get().asFile
+        ZipFile(jarFile).use { zip ->
+            if (zip.getEntry("com/goblincoders/asyncindustrial/baseline/AicIdentifier.class") == null) {
+                throw GradleException("发布 jar 缺少 baseline 类（AicIdentifier.class），检查 from(baseline.output) 是否被移除")
+            }
+        }
+    }
+}
+
+// 演示包：main + baseline + testMod（示例熔炉）合并为一个可运行 mod。
+// 已发布的 demo 存档包含 asyncindustrial:furnace，升级演示版时用它保持内容兼容；
+// 正式框架 jar 仍只含 main + baseline。
+val demoJar = tasks.register<Jar>("demoJar") {
+    group = "build"
+    description = "打包带示例熔炉的演示 mod（main + baseline + testMod，兼容旧 demo 存档）"
+    archiveBaseName.set("AsyncIndustrialCore-demo")
+    from(sourceSets.main.get().output)
+    from(baseline.output)
+    from(testMod.output)
+    manifest {
+        attributes(
+            "Specification-Title" to "AsyncIndustrialCore Demo",
+            "Specification-Vendor" to "GoblinTechMotive",
+            "Implementation-Version" to project.version,
+        )
+    }
+}
+
+tasks.named("assemble") {
+    dependsOn(demoJar)
 }
 
 tasks.processResources {
@@ -240,6 +308,8 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    // S13：API 版本与项目版本保持同步的 CI 断言
+    systemProperty("aic.project.version", project.version.toString())
 }
 
 // api source set 参与 build，并提供可单独发布的 api jar
@@ -256,7 +326,7 @@ val apiJar = tasks.register<Jar>("apiJar") {
         attributes(
             "Specification-Title" to "AsyncIndustrialCore API",
             "Specification-Vendor" to "GoblinTechMotive",
-            "Specification-Version" to "0.1.0",
+            "Specification-Version" to project.version,
         )
     }
 }
@@ -282,8 +352,10 @@ val apiCheck = tasks.register("apiCheck") {
             .forEach { file ->
                 file.readLines().forEachIndexed { index, line ->
                     val trimmed = line.trimStart()
-                    if (trimmed.startsWith("import com.goblincoders.asyncindustrial.")
-                            && !trimmed.startsWith("import com.goblincoders.asyncindustrial.api.")) {
+                    // 剥离 "import static" 前缀后再比对，堵住静态导入绕行
+                    val imported = trimmed.removePrefix("import ").removePrefix("static ")
+                    if (imported.startsWith("com.goblincoders.asyncindustrial.")
+                            && !imported.startsWith("com.goblincoders.asyncindustrial.api.")) {
                         violations += "${file.relativeTo(apiDir)}:${index + 1}: $line"
                     }
                 }

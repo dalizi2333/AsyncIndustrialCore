@@ -15,6 +15,7 @@ import com.goblincoders.asyncindustrial.baseline.machine.AicInputPort;
 import com.goblincoders.asyncindustrial.baseline.machine.AicMachineTickContext;
 import com.goblincoders.asyncindustrial.baseline.machine.AicOutputPort;
 import com.goblincoders.asyncindustrial.baseline.machine.AicRecipe;
+import com.goblincoders.asyncindustrial.baseline.machine.AicRecipeCompletionListener;
 import com.goblincoders.asyncindustrial.baseline.machine.AicRecipeLookup;
 
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,8 @@ class AicFurnaceLogicTest {
 				furnace,
 				ports,
 				ports,
-				ports));
+				ports,
+				AicRecipeCompletionListener.NOOP));
 	}
 
 	@Test

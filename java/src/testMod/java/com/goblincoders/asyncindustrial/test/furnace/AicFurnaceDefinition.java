@@ -41,7 +41,7 @@ public final class AicFurnaceDefinition {
 			.defaultName("container.furnace")
 			.block(AicBlockSpec.lit(ID, 15))
 			.item()
-			.creativeTab(AicCreativeTabSpec.of(AicIdentifier.of("tab"), "AsyncIndustrialCore", ID))
+			.creativeTab(AicCreativeTabSpec.of(AicIdentifier.of("tab"), "itemGroup.asyncindustrial", ID))
 			.port(PortRole.INPUT, AicResourceType.ITEM)
 			.port(PortRole.FUEL, AicResourceType.ITEM)
 			.port(PortRole.OUTPUT, AicResourceType.ITEM)

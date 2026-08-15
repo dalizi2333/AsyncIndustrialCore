@@ -86,7 +86,8 @@ public final class AicConfigManager implements AicConfigRegistrar, AicConfigView
 
 	/**
 	 * 应用外部快照（如 Adapter 从 Configuration 库读入的磁盘值）。
-	 * 无法校验的值抛出异常，不产生部分变更。
+	 * 两阶段提交：先全量校验，全部通过后才逐条写入；
+	 * 任一条校验失败即抛出异常，不产生部分变更。
 	 */
 	public synchronized void apply(AicConfigView view) {
 		Objects.requireNonNull(view, "view");
@@ -97,6 +98,14 @@ public final class AicConfigManager implements AicConfigRegistrar, AicConfigView
 				staged.put(id, external.get());
 			}
 		}
+		// 阶段一：全量校验
+		for (var stage : staged.entrySet()) {
+			ConfigEntryImpl<?> entry = entries.get(stage.getKey());
+			if (entry != null) {
+				entry.validateExternal(stage.getValue());
+			}
+		}
+		// 阶段二：逐条写入（此时不会校验失败）
 		for (var stage : staged.entrySet()) {
 			ConfigEntryImpl<?> entry = entries.get(stage.getKey());
 			if (entry != null) {
@@ -155,6 +164,11 @@ public final class AicConfigManager implements AicConfigRegistrar, AicConfigView
 			if (value.set(value.defaultValue())) {
 				notifyChanged(oldValue, value.defaultValue());
 			}
+		}
+
+		@SuppressWarnings("unchecked")
+		synchronized void validateExternal(Object externalValue) {
+			value.validateValue((T) externalValue);
 		}
 
 		@SuppressWarnings("unchecked")
