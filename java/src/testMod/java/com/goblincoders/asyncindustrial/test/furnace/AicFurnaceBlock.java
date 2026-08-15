@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 GoblinTechMotive
 
-package com.goblincoders.asyncindustrial.block;
+package com.goblincoders.asyncindustrial.test.furnace;
 
-import com.goblincoders.asyncindustrial.blockentity.AicFurnaceBlockEntity;
-import com.goblincoders.asyncindustrial.registry.AicBlockEntityTypes;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
@@ -21,14 +20,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 强化熔炉方块。
+ * 强化熔炉方块（testMod 示例机器，26.1.2 Adapter 类）。
  *
- * <p>调试阶段完全套用原版熔炉逻辑（烧炼、GUI、朝向、点燃态），
- * 后续正式版将替换为 .NET 后端 + CEF GUI。</p>
+ * <p>调试阶段完全套用原版熔炉方块行为（朝向、点燃态、粒子、GUI），
+ * tick 委托给 Baseline 的 {@link AicFurnaceLogic}。</p>
  */
 public class AicFurnaceBlock extends AbstractFurnaceBlock {
 	public static final MapCodec<AicFurnaceBlock> CODEC = simpleCodec(AicFurnaceBlock::new);
@@ -44,16 +42,16 @@ public class AicFurnaceBlock extends AbstractFurnaceBlock {
 
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-		return new AicFurnaceBlockEntity(pos, state);
+		return new AicFurnaceBlockEntity(AicFurnaceMachineAdapter.furnaceEntityType(), pos, state);
 	}
 
 	@Override
 	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		// 不用 createFurnaceTicker：强化熔炉走自实现的多配方兼容 tick
+		// 不用 createFurnaceTicker：强化熔炉走 Baseline 的多配方兼容 tick
 		if (!(level instanceof ServerLevel serverLevel)) {
 			return null;
 		}
-		return createTickerHelper(type, AicBlockEntityTypes.FURNACE.get(),
+		return createTickerHelper(type, AicFurnaceMachineAdapter.furnaceEntityType(),
 				(innerLevel, pos, st, entity) -> AicFurnaceBlockEntity.aicServerTick(serverLevel, pos, st, entity));
 	}
 

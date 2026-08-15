@@ -6,6 +6,8 @@ plugins {
     java
 }
 
+import org.gradle.api.GradleException
+
 group = rootProject.properties["group"].toString()
 version = rootProject.properties["version"].toString()
 
@@ -46,39 +48,86 @@ repositories {
             includeGroup("maven.modrinth")
         }
     }
+    // Registrate（Gegy Maven）
+    maven("https://maven.gegy.dev/releases") {
+        name = "Gegy"
+        content {
+            includeGroup("com.tterrag.registrate")
+        }
+    }
 }
 
 // Jar-in-Jar：AIC 内置 Flywheel（参考 Create 内置 Ponder 的模式）
 // 外部已加载同 modId 的 Flywheel 时，FML 跳过内嵌版本，自动改用外部导入的
 // ModDev 2.0 会自动为 main sourceSet 注册 jarJar 任务与同名 configuration，无需 enable
 
+// ===== Baseline 抽象层 source set =====
+// baseline：原生核心，纯 Java，不依赖 Minecraft/NeoForge
+// api：反射式外部表面，禁止 import baseline 内部类（:java:apiCheck 强制）
+// testMod：示例/测试机器（强化熔炉），依赖 baseline + main（26.1.2 Adapter）
+val baseline = sourceSets.create("baseline")
+val api = sourceSets.create("api")
+val testMod = sourceSets.create("testMod")
+
 // Classpath-only source set：仅携带 Sodium/Iris 运行时依赖（参考 Flywheel 的 compatMain）
+// 其运行时 classpath 延伸到 testMod，确保 runClient 能加载示例机器
 val compatMain = sourceSets.create("compatMain")
 
 configurations {
-    named("compatMainRuntimeClasspath") {
+    // testMod 在 main（26.1.2 Adapter）基础上编译/运行
+    named("testModCompileClasspath") {
+        extendsFrom(configurations.named("compileClasspath").get())
+    }
+    named("testModRuntimeClasspath") {
         extendsFrom(configurations.named("runtimeClasspath").get())
+    }
+    // 单元测试能引用 testMod 示例机器，并保留 MC/NeoForge 依赖
+    named("testCompileClasspath") {
+        extendsFrom(configurations.named("testModCompileClasspath").get())
+    }
+    named("testRuntimeClasspath") {
+        extendsFrom(configurations.named("testModRuntimeClasspath").get())
+    }
+    named("compatMainRuntimeClasspath") {
+        extendsFrom(configurations.named("testModRuntimeClasspath").get())
+    }
+}
+
+// Classpath-only source set：仅携带 Mekanism 运行时依赖（与 Iris 互斥，分开测试）
+val mekCompat = sourceSets.create("mekCompat")
+
+configurations {
+    named("mekCompatRuntimeClasspath") {
+        extendsFrom(configurations.named("testModRuntimeClasspath").get())
     }
 }
 
 // dotNetChecker 已发布到本地 Maven（com.goblincoders:dotNetChecker:1.0.0）
 
 neoForge {
-    version = "26.1.2.53-beta"
+    version = "26.1.2.76"
     validateAccessTransformers = true
 
     mods {
         register("asyncindustrial") {
             sourceSet(sourceSets.main.get())
+            // 示例/测试机器（强化熔炉）与 Adapter 一起打包为开发期 mod；
+            // 正式 jar 只含 main（框架库本体）
+            sourceSet(testMod)
         }
     }
 
     runs {
         create("client") {
             client()
-            // 交互调试：加载 Sodium/Iris 验证兼容性
+            // 渲染测试配置：加载 Sodium/Iris，验证渲染兼容性（不加载 Mekanism）
             // Flywheel 不再作为独立运行时依赖，由 jarJar 内嵌自动提供
             sourceSet.set(compatMain)
+        }
+        create("clientMek") {
+            client()
+            // Mekanism 交互测试配置：加载 Mekanism，验证化学品/交互（不加载 Iris）
+            sourceSet.set(mekCompat)
         }
         create("server") {
             server()
@@ -87,6 +136,18 @@ neoForge {
 }
 
 dependencies {
+    // ===== Baseline / API / testMod 接线 =====
+    // main（26.1.2 Adapter）编译/运行期可见 Baseline 纯 Java 核心
+    implementation(baseline.output)
+    // testMod（示例机器）依赖 Baseline + main Adapter
+    "testModImplementation"(baseline.output)
+    "testModImplementation"(sourceSets.main.get().output)
+    // 单元测试引用 Baseline 与 testMod 示例机器（无 MC 逻辑测试）
+    testImplementation(baseline.output)
+    testImplementation(testMod.output)
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
     // Flywheel：编译期引用 API，运行时 jar-in-jar 内嵌完整 mod（bundle jar 含 api/common/backend）
     // 版本协商 strictly [1.0.6-aic-alpha, 2.0)：官方 26.1.2 发布后（>1.0.6-aic-alpha）自动改用外部版本
     val flywheelVersion = rootProject.properties["flywheel_version"].toString()
@@ -101,6 +162,43 @@ dependencies {
     // dotNetChecker：运行时强制依赖（确保玩家有 .NET Runtime），编译期不引用其 API
     runtimeOnly("com.goblincoders:dotNetChecker:1.0.0")
 
+    // ===== 26.1.2 依赖策略 =====
+
+    // 强依赖：Configuration（编译 + 运行时）
+    implementation("maven.modrinth:configuration:4.1.2+26.1.2")
+
+    // Registrate：内置（jarJar），编译期 API + 运行时 jar-in-jar
+    compileOnly("com.tterrag.registrate:Registrate:MC26.1-1.5.7")
+    "jarJar"(runtimeOnly("com.tterrag.registrate:Registrate:MC26.1-1.5.7") {
+        version {
+            strictly("[MC26.1-1.5.7, MC26.2)")
+            prefer("MC26.1-1.5.7")
+        }
+    })
+
+    // Mekanism / JEI / REI / Jade：未来主动联动，当前仅参与编译，不打包
+    compileOnly("mekanism:Mekanism:26.1.2-10.8.0.0")
+    compileOnly("maven.modrinth:jei:29.22.0.73")
+    compileOnly("maven.modrinth:rei:26.1.819+neoforge")
+    compileOnly("maven.modrinth:jade:26.1.10+neoforge")
+
+    // 可选：Mekanism 交互测试配置（clientMek）运行时加载，不打包
+    // JEI/REI 一并加载：便于在 Mekanism 机器/配方里导航操作
+    "mekCompatRuntimeOnly"("mekanism:Mekanism:26.1.2-10.8.0.0")
+    "mekCompatRuntimeOnly"("maven.modrinth:jei:29.22.0.73")
+    "mekCompatRuntimeOnly"("maven.modrinth:rei:26.1.819+neoforge")
+    // REI 的硬依赖（mods.toml：architectury [20.0,) + cloth_config [19.0,)）
+    "mekCompatRuntimeOnly"("maven.modrinth:architectury-api:20.0.12+neoforge")
+    "mekCompatRuntimeOnly"("maven.modrinth:cloth-config:26.1.154+neoforge")
+
+    // 运行时测试防冲突（不参与编译；若需修复冲突再补 compileOnly）
+    runtimeOnly("maven.modrinth:spark:1.10.173-neoforge")
+    runtimeOnly("maven.modrinth:modernfix:5.27.20+mc26.1.2")
+    runtimeOnly("maven.modrinth:c2me-neoforge:0.4.0-alpha.0.98+26.1.2")
+    runtimeOnly("maven.modrinth:ferrite-core:9.0.0-neoforge")
+    runtimeOnly("maven.modrinth:modern-ui:3.13.0.5")
+    runtimeOnly("maven.modrinth:mouse-tweaks:26.1-2.31-neoforge")
+
     // Sodium/Iris：仅 compatMain 运行时加载（版本与 Flywheel-AIC 对齐）
     // Sodium 发布两个 jar：主 jar（FMLModType: LIBRARY）携带 boot service，-mod jar 才是 mod 本体，运行时都要
     val sodiumVersion = rootProject.properties["sodium_version"].toString()
@@ -108,6 +206,7 @@ dependencies {
     val irisVersionId = rootProject.properties["iris_modrinth_version"].toString()
     "compatMainRuntimeOnly"("net.caffeinemc:sodium-neoforge:$sodiumVersion")
     "compatMainRuntimeOnly"("net.caffeinemc:sodium-neoforge-mod:$sodiumVersion")
+    // Iris：仅在渲染测试配置（client）加载；Mekanism 走 clientMek 配置，二者互斥
     "compatMainRuntimeOnly"("maven.modrinth:$irisProject:$irisVersionId")
 }
 
@@ -132,4 +231,46 @@ tasks.processResources {
     filesMatching("META-INF/neoforge.mods.toml") {
         expand("version" to project.version)
     }
+}
+
+// ===== 测试与 API 边界检查 =====
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+// api source set 参与 build（其 jar 单独打包为后续工作）
+tasks.named("build") {
+    dependsOn(api.classesTaskName)
+}
+
+// API 边界检查（轻量版，参考 Flywheel）：api 不得 import baseline 内部类
+val apiCheck = tasks.register("apiCheck") {
+    group = "verification"
+    description = "检查 api source set 不引用 baseline 内部类"
+    dependsOn(api.classesTaskName)
+    doLast {
+        val apiDir = layout.projectDirectory.dir("src/api/java").asFile
+        val violations = apiDir.walkTopDown()
+            .filter { it.isFile && it.extension == "java" }
+            .flatMap { file ->
+                file.readLines().mapIndexedNotNull { index, line ->
+                    if (line.trimStart().startsWith("import com.goblincoders.asyncindustrial.baseline")) {
+                        "${file.relativeTo(apiDir)}:${index + 1}: $line"
+                    } else {
+                        null
+                    }
+                }
+            }
+            .toList()
+        if (violations.isNotEmpty()) {
+            throw GradleException(
+                "api source set 禁止 import baseline 内部类，发现违规:\n" + violations.joinToString("\n"),
+            )
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(apiCheck)
 }
