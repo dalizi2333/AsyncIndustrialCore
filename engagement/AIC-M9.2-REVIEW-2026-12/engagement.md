@@ -9,7 +9,7 @@
 | --- | --- |
 | 请求编号 | `AIC-M9.2-REVIEW-2026-12` |
 | 授权方 | GitHub 账号 `dalizi2333`（仓库所有者） |
-| 被授权人 | 本机用户 `daliz`，持有公钥指纹 `SHA256:5VOfSUA0HjzowJigeNTBLygak5MGBhZAyUy3M3bk6tY` |
+| 被授权人 | 本机用户 `daliz`，持有公钥指纹 `SHA256:BE5ybB9Jp6Be6IIm5gJjidxDa/jv7pEBZuo3s+LHWuQ` |
 | 仓库 | `dalizi2333/AsyncIndustrialCore` |
 | 公开基线 | `0f91440c77e36826698eea06f919024e7b3d5982`（根提交） |
 | 检查快照 | commit `1ca6b1839bb99bdeb476152cc5d274492744117a` / tree `b17c285f60b2ee0b06c94e6a871bb1f4d7b579f5` |
@@ -66,7 +66,7 @@ cmd /c "ssh-keygen -Y verify -f engagement\AIC-M9.2-REVIEW-2026-12\allowed_signe
 | 角色 | 公钥（ed25519） | 指纹 |
 | --- | --- | --- |
 | 授权方 `dalizi2333` | `AAAAC3NzaC1lZDI1NTE5AAAAIIEIzy3m5OYww5wkB+xEQontfI1CsA0bs2M+QnaXhhRZ` | `SHA256:KDE2950/6Sad89iLUFFs+FQqVpniUNIdZe25rSGpQno` |
-| 被授权人 `daliz` | `AAAAC3NzaC1lZDI1NTE5AAAAILk4KZsd+CRe50TGK2STjmArnyYLIfB/SFsJzfpJ77n3` | `SHA256:5VOfSUA0HjzowJigeNTBLygak5MGBhZAyUy3M3bk6tY` |
+| 被授权人 `daliz` | `AAAAC3NzaC1lZDI1NTE5AAAAIENB9/N+F6WtZEsAiPbmp4d+nBJICLYurKg8ka0q/+oq` | `SHA256:BE5ybB9Jp6Be6IIm5gJjidxDa/jv7pEBZuo3s+LHWuQ` |
 
 授权方公钥已在 GitHub 注册为签名钥，任何人可公开核验：
 
